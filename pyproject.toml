@@ -23,7 +23,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-examples = ["tqdm>=4.67.1","matplotlib"]
+audio = ["sounddevice>=0.5.6"]
+examples = ["tqdm>=4.67.1", "matplotlib", "av", "pupil-labs-video>=1.0.14"]
 
 [project.urls]
 Homepage = "https://pupil-labs.github.io/pl-neon-usb"

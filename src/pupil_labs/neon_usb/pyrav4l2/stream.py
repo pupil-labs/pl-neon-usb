@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import mmap
+from contextlib import suppress
 from fcntl import ioctl
 from select import select
 
@@ -27,6 +28,8 @@ class Stream:
         """
         self._context_level = 0
         self.device = device
+        self._streaming = False
+        self.buffers = []
 
         self._open()
 
@@ -35,10 +38,14 @@ class Stream:
         if self.f_cam.closed:
             self._open()
 
-        ioctl(self.f_cam, VIDIOC_STREAMON, ctypes.c_int(V4L2_BUF_TYPE_VIDEO_CAPTURE))
-        select((self.f_cam,), (), ())
-
         try:
+            ioctl(
+                self.f_cam,
+                VIDIOC_STREAMON,
+                ctypes.c_int(V4L2_BUF_TYPE_VIDEO_CAPTURE),
+            )
+            self._streaming = True
+            select((self.f_cam,), (), ())
             while True:
                 buf = self.buffers[0][0]
                 ioctl(self.f_cam, VIDIOC_DQBUF, buf)
@@ -53,36 +60,64 @@ class Stream:
     def _open(self):
         self.f_cam = open(self.device.path, "rb+", buffering=0)
 
-        req = v4l2_requestbuffers()
-        req.count = 4
-        req.type = V4L2_BUF_TYPE_VIDEO_CAPTURE
-        req.memory = V4L2_MEMORY_MMAP
-        ioctl(self.f_cam, VIDIOC_REQBUFS, req)
-
-        if req.count == 0:
-            raise OSError("Not enough buffer memory")
-
         self.buffers = []
-        for i in range(req.count):
-            buf = v4l2_buffer()
-            buf.type = V4L2_BUF_TYPE_VIDEO_CAPTURE
-            buf.memory = V4L2_MEMORY_MMAP
-            buf.index = i
-            ioctl(self.f_cam, VIDIOC_QUERYBUF, buf)
+        try:
+            req = v4l2_requestbuffers()
+            req.count = 4
+            req.type = V4L2_BUF_TYPE_VIDEO_CAPTURE
+            req.memory = V4L2_MEMORY_MMAP
+            ioctl(self.f_cam, VIDIOC_REQBUFS, req)
 
-            buffer = mmap.mmap(
-                self.f_cam.fileno(),
-                length=buf.length,
-                flags=mmap.MAP_SHARED,
-                prot=mmap.PROT_READ,
-                offset=buf.m.offset,
-            )
-            ioctl(self.f_cam, VIDIOC_QBUF, buf)
+            if req.count == 0:
+                raise OSError("Not enough buffer memory")
 
-            self.buffers.append((buf, buffer))
+            for i in range(req.count):
+                buf = v4l2_buffer()
+                buf.type = V4L2_BUF_TYPE_VIDEO_CAPTURE
+                buf.memory = V4L2_MEMORY_MMAP
+                buf.index = i
+                ioctl(self.f_cam, VIDIOC_QUERYBUF, buf)
+
+                mapped_buffer = mmap.mmap(
+                    self.f_cam.fileno(),
+                    length=buf.length,
+                    flags=mmap.MAP_SHARED,
+                    prot=mmap.PROT_READ,
+                    offset=buf.m.offset,
+                )
+                self.buffers.append((buf, mapped_buffer))
+                ioctl(self.f_cam, VIDIOC_QBUF, buf)
+        except BaseException:
+            with suppress(OSError, BufferError):
+                self._stop()
+            raise
 
     def _stop(self) -> None:
-        ioctl(self.f_cam, VIDIOC_STREAMOFF, ctypes.c_int(V4L2_BUF_TYPE_VIDEO_CAPTURE))
-        for buffer in self.buffers:
-            buffer[1].close()
-        self.f_cam.close()
+        error = None
+        if not self.f_cam.closed and self._streaming:
+            try:
+                ioctl(
+                    self.f_cam,
+                    VIDIOC_STREAMOFF,
+                    ctypes.c_int(V4L2_BUF_TYPE_VIDEO_CAPTURE),
+                )
+            except OSError as exc:
+                error = exc
+            finally:
+                self._streaming = False
+
+        buffers, self.buffers = self.buffers, []
+        for _, mapped_buffer in buffers:
+            try:
+                mapped_buffer.close()
+            except (BufferError, OSError) as exc:
+                if error is None:
+                    error = exc
+        if not self.f_cam.closed:
+            try:
+                self.f_cam.close()
+            except OSError as exc:
+                if error is None:
+                    error = exc
+        if error is not None:
+            raise error

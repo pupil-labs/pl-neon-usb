@@ -206,8 +206,10 @@ class EyeCameraV4l2(EyeCamera):
 
     def _get_eye_exposure(self, eye_idx: int) -> int | None:
         assert isinstance(self.backend, V4l2Backend)
+        assert self.backend._fd is not None
         return uvc_utils.get_eye_exposure(self.backend._fd, eye_idx)
 
     def _set_eye_exposure(self, eye_idx: int, exposure_time: int) -> None:
         assert isinstance(self.backend, V4l2Backend)
+        assert self.backend._fd is not None
         uvc_utils.set_eye_exposure(self.backend._fd, eye_idx, exposure_time)

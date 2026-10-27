@@ -1,4 +1,7 @@
-import time
+from __future__ import annotations
+
+import math
+import sys
 from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Any
@@ -8,27 +11,26 @@ import numpy as np
 import uvc
 from typing_extensions import Self
 
-from pupil_labs.neon_usb.pyrav4l2 import Device, v4l2
-
+from ..clock import get_epoch_clock
 from ..frame import Frame
-from ..v4lstream import V4lStream
 from .camera import CameraNotFoundError, CameraSpec
 
+MAX_INVALID_UVC_STARTUP_FRAMES = 3
 
-def _get_monotonic_utc_offset_ns() -> int:
-    """Offset to convert monotonic clock timestamps to UTC time.
+if sys.platform == "linux":
+    from pupil_labs.neon_usb.pyrav4l2 import Device, v4l2
 
-    Both UVC and V4L2 backends return frame timestamps using host device's
-    monotonic clock. To keep the timestamps monotoneous but convert them to
-    UTC time, we apply a constant offset that is recorded before returning
-    the first frame.
-    """
-    return time.time_ns() - time.monotonic_ns()
+    from ..v4lstream import V4lStream
+else:
+    Device = None
+    V4lStream = None
+    v4l2 = None
 
 
 class CameraBackend(ABC):
     def __init__(self, spec: CameraSpec):
         self.spec = spec
+        self._epoch_clock = get_epoch_clock()
 
     @abstractmethod
     def get_frame(self) -> Frame:
@@ -52,7 +54,8 @@ class UVCBackend(CameraBackend):
         super().__init__(spec)
 
         self._uvc_capture = None
-        self._utc_offset_ns: int | None = None
+        self._has_valid_timestamp = False
+        self._invalid_startup_frames = 0
         self.spec = spec
         self.extended_controls = extended_controls
         self.exposure_controls = None
@@ -95,21 +98,33 @@ class UVCBackend(CameraBackend):
                 f"None of the available modes matched: {capture.available_modes}!"
             )
 
-    @property
-    def utc_offset_ns(self) -> float:
-        if self._utc_offset_ns is None:
-            self._utc_offset_ns = _get_monotonic_utc_offset_ns()
-
-        return self._utc_offset_ns
-
     def get_frame(self) -> Frame:
         if self._uvc_capture is None:
             raise OSError("Camera not initialized!")
 
-        frame = self._uvc_capture.get_frame(timeout=2.0)
-        assert frame is not None
-        utc_timestamp = int(frame.timestamp * 1e9) + self.utc_offset_ns
-        return Frame(frame.img, int(utc_timestamp), frame.index)
+        while True:
+            frame = self._uvc_capture.get_frame(timeout=2.0)
+            if frame is None:
+                raise TimeoutError("Timed out waiting for a UVC frame")
+
+            timestamp = float(frame.timestamp)
+            if math.isfinite(timestamp) and timestamp > 0:
+                self._has_valid_timestamp = True
+                break
+
+            if (
+                self._has_valid_timestamp
+                or self._invalid_startup_frames >= MAX_INVALID_UVC_STARTUP_FRAMES
+            ):
+                raise OSError(f"UVC camera returned invalid timestamp {timestamp!r}")
+            self._invalid_startup_frames += 1
+
+        monotonic_timestamp_ns = int(timestamp * 1e9)
+        return Frame(
+            frame.img,
+            self._epoch_clock.to_epoch_ns(monotonic_timestamp_ns),
+            frame.index,
+        )
 
     def close(self) -> None:
         if self._uvc_capture is not None:
@@ -121,11 +136,14 @@ class UVCBackend(CameraBackend):
 class V4l2Backend(CameraBackend):
     def __init__(self, spec: CameraSpec):
         super().__init__(spec)
+        if Device is None or V4lStream is None or v4l2 is None:
+            raise OSError("The V4L2 camera backend is available only on Linux")
 
         self.camera_reinit_timeout = 3
         self.device = None
         self.frame_counter = -1
-        self._utc_offset_ns: int | None = None
+        self.stream: V4lStream | None = None
+        self._fd = None
 
         errors = {}
         for device_path in Path("/dev/").glob("video*"):
@@ -167,32 +185,37 @@ class V4l2Backend(CameraBackend):
         if self.device is None:
             raise CameraNotFoundError(self.spec.name)
 
-    @property
-    def utc_offset_ns(self) -> float:
-        if self._utc_offset_ns is None:
-            self._utc_offset_ns = _get_monotonic_utc_offset_ns()
-
-        return self._utc_offset_ns
-
     def get_frame(self) -> Frame:
-        frame = self.stream.get_frame()
-        assert frame is not None, "Failed to get frame from stream!"
+        if self.stream is None:
+            raise OSError("Camera not initialized!")
+        frame = self.stream.get_frame(timeout=2.0)
+        if frame is None:
+            raise TimeoutError("Timed out waiting for a V4L2 frame")
         buffer, time_ns = frame
-        if buffer is None:
-            raise TimeoutError
 
         if self.color_format.pixelformat == v4l2.V4L2_PIX_FMT_GREY:
-            pixels = np.frombuffer(buffer, dtype=np.uint8).reshape([
-                self.spec.height,
-                self.spec.width,
-            ])
+            pixels = (
+                np.frombuffer(buffer, dtype=np.uint8)
+                .reshape([self.spec.height, self.spec.width])
+                .copy()
+            )
         elif self.color_format.pixelformat == v4l2.V4L2_PIX_FMT_MJPEG:
             pixels = cv2.imdecode(np.frombuffer(buffer, np.uint8), cv2.IMREAD_COLOR)
 
         self.frame_counter += 1
 
-        utc_timestamp = int(time_ns) + self.utc_offset_ns
-        return Frame(pixels, int(utc_timestamp), self.frame_counter)
+        return Frame(
+            pixels,
+            self._epoch_clock.to_epoch_ns(int(time_ns)),
+            self.frame_counter,
+        )
 
     def close(self) -> None:
-        self._fd.close()
+        stream, self.stream = self.stream, None
+        fd, self._fd = self._fd, None
+        try:
+            if stream is not None:
+                stream.close()
+        finally:
+            if fd is not None:
+                fd.close()

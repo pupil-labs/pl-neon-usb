@@ -7,6 +7,13 @@ from __future__ import annotations
 
 import importlib.metadata
 
+from pupil_labs.neon_usb.audio import (
+    AudioBlock,
+    AudioCaptureError,
+    AudioDeviceNotFoundError,
+    AudioTimingError,
+    Microphone,
+)
 from pupil_labs.neon_usb.cameras.camera import CameraNotFoundError
 from pupil_labs.neon_usb.cameras.eye import EyeCameraUVC, EyeCameraV4l2
 from pupil_labs.neon_usb.cameras.scene import SceneCamera
@@ -23,12 +30,17 @@ except importlib.metadata.PackageNotFoundError:
 
 __all__: list[str] = [
     "IMU",
+    "AudioBlock",
+    "AudioCaptureError",
+    "AudioDeviceNotFoundError",
+    "AudioTimingError",
     "CameraNotFoundError",
     "Device",
     "EyeCameraUVC",
     "EyeCameraV4l2",
     "Frame",
     "IMUData",
+    "Microphone",
     "SceneCamera",
     "__version__",
     "get_all_items",
