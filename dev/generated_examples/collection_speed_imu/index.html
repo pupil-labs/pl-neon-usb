@@ -926,79 +926,59 @@
 
 
 <h1 id="collection-speed-imu">Collection Speed Imu<a class="headerlink" href="#collection-speed-imu" title="Permanent link">&para;</a></h1>
-<div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">contextlib</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">queue</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">threading</span><span class="w"> </span><span class="kn">import</span> <span class="n">Event</span><span class="p">,</span> <span class="n">Thread</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TypeVar</span>
+<div class="highlight"><pre><span></span><code><span class="sd">"""Measure the sample rate from complete, timestamped FIFO batches."""</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">tqdm</span><span class="w"> </span><span class="kn">import</span> <span class="n">tqdm</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">contextlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">closing</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">time</span><span class="w"> </span><span class="kn">import</span> <span class="n">monotonic</span><span class="p">,</span> <span class="n">sleep</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">pupil_labs.neon_usb</span><span class="w"> </span><span class="kn">import</span> <span class="n">IMU</span><span class="p">,</span> <span class="n">IMUData</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pupil_labs.neon_usb</span><span class="w"> </span><span class="kn">import</span> <span class="n">IMU</span>
 
-<span class="n">T</span> <span class="o">=</span> <span class="n">TypeVar</span><span class="p">(</span><span class="s2">"T"</span><span class="p">)</span>
+<span class="n">TARGET_SAMPLES</span> <span class="o">=</span> <span class="mi">500</span>
+<span class="n">IDLE_TIMEOUT</span> <span class="o">=</span> <span class="mf">2.0</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">get_all_items</span><span class="p">(</span><span class="n">q</span><span class="p">:</span> <span class="n">queue</span><span class="o">.</span><span class="n">Queue</span><span class="p">[</span><span class="n">T</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">T</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">"""Retrieve all items from a queue and always at least one."""</span>
-    <span class="n">items</span> <span class="o">=</span> <span class="p">[]</span>
-    <span class="c1"># Need to get at least one item</span>
-    <span class="c1"># Otherwise the queue might be spammed with requests</span>
-    <span class="n">items</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">q</span><span class="o">.</span><span class="n">get</span><span class="p">())</span>
-    <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
-        <span class="k">try</span><span class="p">:</span>
-            <span class="n">items</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">q</span><span class="o">.</span><span class="n">get_nowait</span><span class="p">())</span>
-        <span class="k">except</span> <span class="n">queue</span><span class="o">.</span><span class="n">Empty</span><span class="p">:</span>
-            <span class="k">break</span>
-    <span class="k">return</span> <span class="n">items</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span>
+        <span class="nb">callable</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">IMU</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="kc">None</span><span class="p">))</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"get_imu_batch"</span><span class="p">,</span> <span class="s2">"close"</span><span class="p">)</span>
+    <span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
+            <span class="s2">"Install pupil-labs-neon-usb-imu with get_imu_batch() and close() support."</span>
+        <span class="p">)</span>
+
+    <span class="kn">from</span><span class="w"> </span><span class="nn">tqdm</span><span class="w"> </span><span class="kn">import</span> <span class="n">tqdm</span>
+
+    <span class="n">count</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="n">first</span> <span class="o">=</span> <span class="n">last</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="k">with</span> <span class="p">(</span>
+        <span class="n">closing</span><span class="p">(</span><span class="n">IMU</span><span class="p">())</span> <span class="k">as</span> <span class="n">imu</span><span class="p">,</span>
+        <span class="n">tqdm</span><span class="p">(</span><span class="n">total</span><span class="o">=</span><span class="n">TARGET_SAMPLES</span><span class="p">,</span> <span class="n">unit</span><span class="o">=</span><span class="s2">"samples"</span><span class="p">)</span> <span class="k">as</span> <span class="n">progress</span><span class="p">,</span>
+    <span class="p">):</span>
+        <span class="n">deadline</span> <span class="o">=</span> <span class="n">monotonic</span><span class="p">()</span> <span class="o">+</span> <span class="n">IDLE_TIMEOUT</span>
+        <span class="k">while</span> <span class="n">count</span> <span class="o">&lt;</span> <span class="n">TARGET_SAMPLES</span><span class="p">:</span>
+            <span class="n">batch</span> <span class="o">=</span> <span class="n">imu</span><span class="o">.</span><span class="n">get_imu_batch</span><span class="p">()</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">batch</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">monotonic</span><span class="p">()</span> <span class="o">&gt;=</span> <span class="n">deadline</span><span class="p">:</span>
+                    <span class="k">raise</span> <span class="ne">TimeoutError</span><span class="p">(</span>
+                        <span class="sa">f</span><span class="s2">"No complete IMU samples for </span><span class="si">{</span><span class="n">IDLE_TIMEOUT</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2"> s"</span>
+                    <span class="p">)</span>
+                <span class="n">sleep</span><span class="p">(</span><span class="mf">0.001</span><span class="p">)</span>
+                <span class="k">continue</span>
+
+            <span class="n">deadline</span> <span class="o">=</span> <span class="n">monotonic</span><span class="p">()</span> <span class="o">+</span> <span class="n">IDLE_TIMEOUT</span>
+            <span class="k">if</span> <span class="n">count</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="n">first</span> <span class="o">=</span> <span class="n">batch</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">time</span>
+            <span class="n">last</span> <span class="o">=</span> <span class="n">batch</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">time</span>
+            <span class="n">count</span> <span class="o">+=</span> <span class="nb">len</span><span class="p">(</span><span class="n">batch</span><span class="p">)</span>
+            <span class="n">progress</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">batch</span><span class="p">))</span>
+
+    <span class="k">if</span> <span class="n">last</span> <span class="o">&lt;=</span> <span class="n">first</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"IMU timestamps did not advance"</span><span class="p">)</span>
+    <span class="n">duration</span> <span class="o">=</span> <span class="p">(</span><span class="n">last</span> <span class="o">-</span> <span class="n">first</span><span class="p">)</span> <span class="o">/</span> <span class="mf">1e9</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">count</span><span class="si">}</span><span class="s2"> samples over </span><span class="si">{</span><span class="n">duration</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2"> s, </span><span class="si">{</span><span class="p">(</span><span class="n">count</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">duration</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2"> Hz"</span><span class="p">)</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">imu_receiver</span><span class="p">(</span>
-    <span class="n">output_q</span><span class="p">:</span> <span class="n">queue</span><span class="o">.</span><span class="n">Queue</span><span class="p">[</span><span class="n">IMUData</span><span class="p">],</span>
-    <span class="n">start_event</span><span class="p">:</span> <span class="n">Event</span><span class="p">,</span>
-    <span class="n">stop_event</span><span class="p">:</span> <span class="n">Event</span><span class="p">,</span>
-    <span class="n">wait_event</span><span class="p">:</span> <span class="n">Event</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-    <span class="n">imu</span> <span class="o">=</span> <span class="n">IMU</span><span class="p">()</span>
-    <span class="n">start_event</span><span class="o">.</span><span class="n">set</span><span class="p">()</span>
-    <span class="k">if</span> <span class="n">wait_event</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">wait_event</span><span class="o">.</span><span class="n">wait</span><span class="p">()</span>
-    <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
-        <span class="k">if</span> <span class="n">stop_event</span><span class="o">.</span><span class="n">is_set</span><span class="p">():</span>
-            <span class="k">break</span>
-        <span class="n">imu_data</span> <span class="o">=</span> <span class="n">imu</span><span class="o">.</span><span class="n">get_imu_data</span><span class="p">()</span>
-        <span class="k">with</span> <span class="n">contextlib</span><span class="o">.</span><span class="n">suppress</span><span class="p">(</span><span class="n">queue</span><span class="o">.</span><span class="n">Full</span><span class="p">):</span>
-            <span class="n">output_q</span><span class="o">.</span><span class="n">put_nowait</span><span class="p">(</span><span class="n">imu_data</span><span class="p">)</span>
-
-
-<span class="n">imu_start_signal</span> <span class="o">=</span> <span class="n">Event</span><span class="p">()</span>
-<span class="n">imu_stop_signal</span> <span class="o">=</span> <span class="n">Event</span><span class="p">()</span>
-<span class="n">imu_q</span> <span class="o">=</span> <span class="n">queue</span><span class="o">.</span><span class="n">Queue</span><span class="p">[</span><span class="n">IMUData</span><span class="p">](</span><span class="n">maxsize</span><span class="o">=</span><span class="mi">400</span><span class="p">)</span>
-<span class="n">imu_thread</span> <span class="o">=</span> <span class="n">Thread</span><span class="p">(</span>
-    <span class="n">target</span><span class="o">=</span><span class="n">imu_receiver</span><span class="p">,</span>
-    <span class="n">args</span><span class="o">=</span><span class="p">(</span><span class="n">imu_q</span><span class="p">,</span> <span class="n">imu_start_signal</span><span class="p">,</span> <span class="n">imu_stop_signal</span><span class="p">),</span>
-<span class="p">)</span>
-<span class="n">imu_thread</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
-<span class="n">imu_start_signal</span><span class="o">.</span><span class="n">wait</span><span class="p">()</span>
-
-
-<span class="n">total_frames</span> <span class="o">=</span> <span class="mi">500</span>
-<span class="n">frame_counter</span> <span class="o">=</span> <span class="mi">0</span>
-<span class="k">with</span> <span class="n">tqdm</span><span class="p">(</span><span class="n">total</span><span class="o">=</span><span class="n">total_frames</span><span class="p">)</span> <span class="k">as</span> <span class="n">pbar</span><span class="p">:</span>
-    <span class="n">start</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span>
-    <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
-        <span class="k">if</span> <span class="n">frame_counter</span> <span class="o">&gt;=</span> <span class="n">total_frames</span><span class="p">:</span>
-            <span class="k">break</span>
-
-        <span class="n">imu_frames</span> <span class="o">=</span> <span class="n">get_all_items</span><span class="p">(</span><span class="n">imu_q</span><span class="p">)</span>
-        <span class="n">num_imu_frames</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">imu_frames</span><span class="p">)</span>
-        <span class="n">frame_counter</span> <span class="o">+=</span> <span class="n">num_imu_frames</span>
-
-        <span class="n">pbar</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">num_imu_frames</span><span class="p">)</span>
-
-<span class="n">end</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span>
-<span class="n">imu_stop_signal</span><span class="o">.</span><span class="n">set</span><span class="p">()</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"IMU FPS: </span><span class="si">{</span><span class="n">frame_counter</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="p">(</span><span class="n">end</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">start</span><span class="p">)</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2"> </span><span class="se">\t</span><span class="s2"> Duration: </span><span class="si">{</span><span class="n">end</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">start</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
+    <span class="n">main</span><span class="p">()</span>
 </code></pre></div>
 
 

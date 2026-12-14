@@ -1148,17 +1148,6 @@
   
 </li>
       
-        <li class="md-nav__item">
-  <a href="#pupil_labs.neon_usb.open_neon2_scene_imu" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        <code class="doc-symbol doc-symbol-toc doc-symbol-function"></code>&nbsp;open_neon2_scene_imu
-      
-    </span>
-  </a>
-  
-</li>
-      
     </ul>
   
 </nav>
@@ -1437,17 +1426,6 @@
   
 </li>
       
-        <li class="md-nav__item">
-  <a href="#pupil_labs.neon_usb.open_neon2_scene_imu" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        <code class="doc-symbol doc-symbol-toc doc-symbol-function"></code>&nbsp;open_neon2_scene_imu
-      
-    </span>
-  </a>
-  
-</li>
-      
     </ul>
   
 </nav>
@@ -1524,13 +1502,6 @@
           </div>
         </li>
         <li class="doc-section-item field-body">
-          <b><code><span title="pupil_labs.neon_usb.scene_imu">scene_imu</span></code></b>
-          –
-          <div class="doc-md-description">
-            <p>Simultaneous Neon 2 scene and IMU acquisition.</p>
-          </div>
-        </li>
-        <li class="doc-section-item field-body">
           <b><code><span title="pupil_labs.neon_usb.usb_utils">usb_utils</span></code></b>
           –
           <div class="doc-md-description">
@@ -1591,13 +1562,6 @@
             –
             <div class="doc-md-description">
               <p>Retrieve all items from a queue and always at least one.</p>
-            </div>
-          </li>
-          <li class="doc-section-item field-body">
-            <b><code><a class="autorefs autorefs-internal" title="            open_neon2_scene_imu (pupil_labs.neon_usb.open_neon2_scene_imu)" href="#pupil_labs.neon_usb.open_neon2_scene_imu">open_neon2_scene_imu</a></code></b>
-            –
-            <div class="doc-md-description">
-              <p>Yield a running 400x400 Y8 scene capture at 50 fps and its IMU.</p>
             </div>
           </li>
     </ul>
@@ -2557,92 +2521,6 @@ frames, it will automatically try to reinitialize.</p>
         <span class="k">except</span> <span class="n">queue</span><span class="o">.</span><span class="n">Empty</span><span class="p">:</span>
             <span class="k">break</span>
     <span class="k">return</span> <span class="n">items</span>
-</code></pre></div></td></tr></table></div>
-            </details>
-    </div>
-
-</div>
-
-<div class="doc doc-object doc-function">
-
-
-<h2 id="pupil_labs.neon_usb.open_neon2_scene_imu" class="doc doc-heading">
-<code class="doc-symbol doc-symbol-heading doc-symbol-function"></code>            <span class="doc doc-object-name doc-function-name">open_neon2_scene_imu</span>
-
-
-<a href="#pupil_labs.neon_usb.open_neon2_scene_imu" class="headerlink" title="Permanent link">&para;</a></h2>
-<div class="doc-signature highlight"><pre><span></span><code><span class="nf">open_neon2_scene_imu</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">use_magnetometer</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#bool">bool</a></span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span> <span class="n">frequency</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#int">int</a></span> <span class="o">=</span> <span class="mi">100</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-external" title="collections.abc.Iterator" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator">Iterator</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple">tuple</a></span><span class="p">[</span><span class="n"><span title="uvc.Capture">Capture</span></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" title="            IMU (pupil_labs.neon_usb_imu.NeonUsbImu)" href="#pupil_labs.neon_usb.IMU">NeonUsbImu</a></span><span class="p">]]</span>
-</code></pre></div>
-
-    <div class="doc doc-contents ">
-
-        <p>Yield a running 400x400 Y8 scene capture at 50 fps and its IMU.</p>
-<p>The first frame starts streaming. On exit, the IMU closes before the camera.</p>
-
-
-            <details class="mkdocstrings-source">
-              <summary>Source code in <code>src/pupil_labs/neon_usb/scene_imu.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">54</span>
-<span class="normal">55</span>
-<span class="normal">56</span>
-<span class="normal">57</span>
-<span class="normal">58</span>
-<span class="normal">59</span>
-<span class="normal">60</span>
-<span class="normal">61</span>
-<span class="normal">62</span>
-<span class="normal">63</span>
-<span class="normal">64</span>
-<span class="normal">65</span>
-<span class="normal">66</span>
-<span class="normal">67</span>
-<span class="normal">68</span>
-<span class="normal">69</span>
-<span class="normal">70</span>
-<span class="normal">71</span>
-<span class="normal">72</span>
-<span class="normal">73</span>
-<span class="normal">74</span>
-<span class="normal">75</span>
-<span class="normal">76</span>
-<span class="normal">77</span>
-<span class="normal">78</span>
-<span class="normal">79</span>
-<span class="normal">80</span>
-<span class="normal">81</span>
-<span class="normal">82</span>
-<span class="normal">83</span>
-<span class="normal">84</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@contextmanager</span>
-<span class="k">def</span><span class="w"> </span><span class="nf">open_neon2_scene_imu</span><span class="p">(</span>
-    <span class="o">*</span><span class="p">,</span> <span class="n">use_magnetometer</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span> <span class="n">frequency</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">100</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">uvc</span><span class="o">.</span><span class="n">Capture</span><span class="p">,</span> <span class="n">IMU</span><span class="p">]]:</span>
-<span class="w">    </span><span class="sd">"""Yield a running 400x400 Y8 scene capture at 50 fps and its IMU.</span>
-
-<span class="sd">    The first frame starts streaming. On exit, the IMU closes before the camera.</span>
-<span class="sd">    """</span>
-    <span class="n">_require_methods</span><span class="p">(</span><span class="n">uvc</span><span class="o">.</span><span class="n">Capture</span><span class="p">,</span> <span class="s2">"pupil-labs-uvc"</span><span class="p">,</span> <span class="s2">"vendor_control_transfer"</span><span class="p">,</span> <span class="s2">"close"</span><span class="p">)</span>
-    <span class="n">_require_methods</span><span class="p">(</span>
-        <span class="n">IMU</span><span class="p">,</span> <span class="s2">"pupil-labs-neon-usb-imu"</span><span class="p">,</span> <span class="s2">"get_imu_batch"</span><span class="p">,</span> <span class="s2">"close"</span><span class="p">,</span> <span class="s2">"start_sensors"</span>
-    <span class="p">)</span>
-
-    <span class="k">with</span> <span class="n">closing</span><span class="p">(</span><span class="n">_open_scene</span><span class="p">())</span> <span class="k">as</span> <span class="n">capture</span><span class="p">:</span>
-        <span class="n">_start_scene</span><span class="p">(</span><span class="n">capture</span><span class="p">)</span>
-        <span class="n">make_imu</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="n">IMU</span>
-        <span class="k">try</span><span class="p">:</span>
-            <span class="n">imu</span> <span class="o">=</span> <span class="n">make_imu</span><span class="p">(</span>
-                <span class="n">control_transfer</span><span class="o">=</span><span class="n">capture</span><span class="o">.</span><span class="n">vendor_control_transfer</span><span class="p">,</span>
-                <span class="n">use_magnetometer</span><span class="o">=</span><span class="n">use_magnetometer</span><span class="p">,</span>
-                <span class="n">frequency</span><span class="o">=</span><span class="n">frequency</span><span class="p">,</span>
-            <span class="p">)</span>
-        <span class="k">except</span> <span class="ne">TypeError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
-            <span class="k">if</span> <span class="s2">"unexpected keyword argument 'control_transfer'"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">):</span>
-                <span class="k">raise</span>
-            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
-                <span class="s2">"Install pupil-labs-neon-usb-imu with control_transfer support"</span>
-            <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
-        <span class="k">with</span> <span class="n">closing</span><span class="p">(</span><span class="n">imu</span><span class="p">):</span>
-            <span class="n">imu</span><span class="o">.</span><span class="n">start_sensors</span><span class="p">()</span>
-            <span class="k">yield</span> <span class="n">capture</span><span class="p">,</span> <span class="n">imu</span>
 </code></pre></div></td></tr></table></div>
             </details>
     </div>
