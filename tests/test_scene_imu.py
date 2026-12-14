@@ -1,5 +1,3 @@
-"""Test shared capture lifetime without enumerating USB devices."""
-
 from types import SimpleNamespace
 from unittest.mock import Mock, call
 
@@ -18,6 +16,8 @@ def drivers(monkeypatch):
     calls.device_list.return_value = [NEON_1, NEON_2]
 
     class Capture:
+        get_frame = calls.get_frame
+        close = calls.close_camera
         available_modes = (
             SimpleNamespace(width=400, height=400, fps=50, format_name="MJPEG"),
             SimpleNamespace(width=400, height=400, fps=30, format_name="Y8"),
@@ -27,18 +27,12 @@ def drivers(monkeypatch):
         def __init__(self, *args, **kwargs):
             calls.open_camera(*args, **kwargs)
 
-        def get_frame(self, timeout):
-            return calls.get_frame(timeout=timeout)
-
         def vendor_control_transfer(
             self, request_type, request, value, index, data_or_length, timeout=350
         ):
             return calls.transfer(
                 request_type, request, value, index, data_or_length, timeout
             )
-
-        def close(self):
-            calls.close_camera()
 
     uvc = SimpleNamespace(Capture=Capture, device_list=calls.device_list)
     monkeypatch.setattr(scene_imu, "uvc", uvc)
@@ -52,7 +46,6 @@ def test_scene_streams_before_imu_and_stays_open_through_shutdown(drivers):
         assert imu is drivers.imu.return_value
         transfer = drivers.imu.call_args.kwargs["control_transfer"]
         assert transfer.__self__ is camera
-        assert transfer == camera.vendor_control_transfer
         drivers.transfer.return_value = b"\x01"
         assert transfer(0xC0, 1, 0, 0, 1) == b"\x01"
         drivers.imu.return_value.close.side_effect = lambda: transfer(

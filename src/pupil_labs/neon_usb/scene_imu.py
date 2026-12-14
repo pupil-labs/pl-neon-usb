@@ -1,5 +1,3 @@
-"""Simultaneous Neon 2 scene and IMU acquisition."""
-
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator
@@ -55,10 +53,7 @@ def _start_scene(capture: uvc.Capture) -> None:
 def open_neon2_scene_imu(
     *, use_magnetometer: bool = True, frequency: int = 100
 ) -> Iterator[tuple[uvc.Capture, IMU]]:
-    """Yield a running 400x400 Y8 scene capture at 50 fps and its IMU.
-
-    The first frame starts streaming. On exit, the IMU closes before the camera.
-    """
+    """Yield the 400x400 Y8 stream at 50 fps and its IMU after the first frame."""
     _require_methods(uvc.Capture, "pupil-labs-uvc", "vendor_control_transfer", "close")
     _require_methods(
         IMU, "pupil-labs-neon-usb-imu", "get_imu_batch", "close", "start_sensors"
