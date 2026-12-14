@@ -911,6 +911,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#neon-2-scene-camera-and-imu" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Neon 2 scene camera and IMU
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -954,6 +965,29 @@
 <p>or</p>
 <div class="highlight"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </span>git+https://github.com/pupil-labs/pl-neon-usb.git
 </code></pre></div>
+<h2 id="neon-2-scene-camera-and-imu">Neon 2 scene camera and IMU<a class="headerlink" href="#neon-2-scene-camera-and-imu" title="Permanent link">&para;</a></h2>
+<p>Connect one Neon 2 (<code>16d0:146c</code>). This optional API requires a build of
+<code>pupil-labs-uvc</code> with <code>Capture.vendor_control_transfer</code> and a build of
+<code>pupil-labs-neon-usb-imu</code> with <code>control_transfer</code>, <code>start_sensors()</code>,
+<code>get_imu_batch()</code> and <code>close()</code>.
+The existing <code>SceneCamera</code> and <code>Device</code> APIs continue to use the Neon 1 cameras.</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">pupil_labs.neon_usb</span><span class="w"> </span><span class="kn">import</span> <span class="n">open_neon2_scene_imu</span>
+
+<span class="k">with</span> <span class="n">open_neon2_scene_imu</span><span class="p">()</span> <span class="k">as</span> <span class="p">(</span><span class="n">scene</span><span class="p">,</span> <span class="n">imu</span><span class="p">):</span>
+    <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">50</span><span class="p">):</span>
+        <span class="n">frame</span> <span class="o">=</span> <span class="n">scene</span><span class="o">.</span><span class="n">get_frame</span><span class="p">(</span><span class="n">timeout</span><span class="o">=</span><span class="mf">2.0</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">frame</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">TimeoutError</span><span class="p">(</span><span class="s2">"No scene frame"</span><span class="p">)</span>
+        <span class="n">samples</span> <span class="o">=</span> <span class="n">imu</span><span class="o">.</span><span class="n">get_imu_batch</span><span class="p">()</span>
+        <span class="nb">print</span><span class="p">(</span><span class="n">frame</span><span class="o">.</span><span class="n">index</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">samples</span><span class="p">))</span>
+</code></pre></div>
+<p>The context starts scene subdevice 1 at 400 × 400 Y8 and 50 fps, consumes one
+frame to confirm streaming, then starts the IMU over the same USB connection.
+The defaults are Quat9 and 100 Hz. Pass <code>use_magnetometer=False</code> for Quat6
+or set <code>frequency</code> to another rate supported by the IMU driver.</p>
+<p>Each read returns a native pyuvc frame or an IMU batch, which can be empty.
+Reading them together does not synchronize their timestamps. Finish all reads
+inside the context and let it close the IMU before closing the camera.</p>
 
 
 
