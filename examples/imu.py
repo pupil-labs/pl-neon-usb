@@ -1,6 +1,8 @@
-import matplotlib.pyplot as plt
+"""Show the latest Quat9 orientation from each nonempty IMU batch."""
+
+from contextlib import closing
+
 import numpy as np
-from matplotlib.animation import FuncAnimation
 
 from pupil_labs.neon_usb import IMU
 
@@ -31,9 +33,16 @@ def quaternion_to_rotation_matrix(q):
     return R
 
 
-def main():
-    # Initialize IMU
-    imu = IMU()
+def main() -> None:
+    if not all(
+        callable(getattr(IMU, name, None)) for name in ("get_imu_batch", "close")
+    ):
+        raise RuntimeError(
+            "Install pupil-labs-neon-usb-imu with get_imu_batch() and close() support."
+        )
+
+    import matplotlib.pyplot as plt
+    from matplotlib.animation import FuncAnimation
 
     # Set up the figure and 3D axis
     fig = plt.figure(figsize=(10, 8))
@@ -70,8 +79,11 @@ def main():
     def update(frame):
         # Get IMU data
         try:
-            imu_datum = imu.get_imu_data()
-            quaternion = imu_datum.quaternion
+            batch = imu.get_imu_batch()
+            if not batch:
+                return
+            # Draw the newest orientation available at this display refresh.
+            quaternion = batch[-1].quaternion
 
             # Convert quaternion to rotation matrix
             R = quaternion_to_rotation_matrix(quaternion)
@@ -82,13 +94,14 @@ def main():
                 rotated_axis = (axis_coords.T @ R.T).T
                 device_lines[axis_name].set_data_3d(*rotated_axis)
 
-        except Exception as e:
-            print(f"Error reading IMU data: {e}")
+        except (OSError, RuntimeError, ValueError):
+            plt.close(fig)
+            raise
 
-    # Create animation
-    _ = FuncAnimation(fig, update, interval=10, blit=False)
-
-    plt.show()
+    with closing(IMU(use_magnetometer=True, frequency=100)) as imu:
+        # Keep the animation and IMU alive until the window closes.
+        _ = FuncAnimation(fig, update, interval=10, blit=False)
+        plt.show(block=True)
 
 
 if __name__ == "__main__":
