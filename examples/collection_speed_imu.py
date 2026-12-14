@@ -22,7 +22,7 @@ def main() -> None:
     count = 0
     first = last = 0
     with (
-        closing(IMU(use_magnetometer=True, frequency=100)) as imu,
+        closing(IMU()) as imu,
         tqdm(total=TARGET_SAMPLES, unit="samples") as progress,
     ):
         deadline = monotonic() + IDLE_TIMEOUT

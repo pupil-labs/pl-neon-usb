@@ -50,7 +50,7 @@ def test_speed_counts_whole_batches_and_sample_intervals(monkeypatch, progress, 
 
     speed.main()
 
-    factory.assert_called_once_with(use_magnetometer=True, frequency=100)
+    factory.assert_called_once_with()
     sleep.assert_called_once()
     assert sleep.call_args.args[0] > 0
     assert progress.update.call_count == 2
@@ -98,7 +98,7 @@ def test_plot_skips_empty_and_draws_only_latest(monkeypatch, animation):
     animation.side_effect = draw
     plot.main()
 
-    factory.assert_called_once_with(use_magnetometer=True, frequency=100)
+    factory.assert_called_once_with()
     rotate.assert_called_once_with(newest.quaternion)
     factory.return_value.close.assert_called_once_with()
 
