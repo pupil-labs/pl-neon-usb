@@ -61,11 +61,10 @@ def test_scene_streams_before_imu_and_stays_open_through_shutdown(drivers):
 
     assert drivers.mock_calls == [
         call.device_list(),
-        call.open_camera("scene", None, subdevice=1),
+        call.open_camera("scene", subdevice=1),
         call.get_frame(timeout=2.0),
         call.imu(
             control_transfer=camera.vendor_control_transfer,
-            neon2_only=True,
             use_magnetometer=True,
             frequency=100,
         ),
@@ -81,7 +80,6 @@ def test_custom_imu_settings(drivers):
     with open_neon2_scene_imu(use_magnetometer=False, frequency=200) as (camera, _):
         drivers.imu.assert_called_once_with(
             control_transfer=camera.vendor_control_transfer,
-            neon2_only=True,
             use_magnetometer=False,
             frequency=200,
         )

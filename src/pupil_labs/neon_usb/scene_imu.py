@@ -30,9 +30,9 @@ def _open_scene() -> uvc.Capture:
         raise RuntimeError("Connect only one Neon 2 device at a time")
 
     try:
-        return uvc.Capture(uids[0], None, subdevice=1)
+        return uvc.Capture(uids[0], subdevice=1)
     except TypeError as exc:
-        if "unexpected keyword" not in str(exc) or "subdevice" not in str(exc):
+        if "unexpected keyword argument 'subdevice'" not in str(exc):
             raise
         raise RuntimeError("Install pupil-labs-uvc with subdevice support") from exc
 
@@ -47,7 +47,6 @@ def _start_scene(capture: uvc.Capture) -> None:
     else:
         raise OSError("Neon 2 scene mode 400x400 at 50 fps (Y8) unavailable")
 
-    # pyuvc starts streaming lazily on the first frame request.
     if capture.get_frame(timeout=2.0) is None:
         raise TimeoutError("No initial frame from the Neon 2 scene camera")
 
@@ -56,15 +55,9 @@ def _start_scene(capture: uvc.Capture) -> None:
 def open_neon2_scene_imu(
     *, use_magnetometer: bool = True, frequency: int = 100
 ) -> Iterator[tuple[uvc.Capture, IMU]]:
-    """Stream Neon 2 scene frames and IMU batches over one USB connection.
+    """Yield a running 400x400 Y8 scene capture at 50 fps and its IMU.
 
-    Connect one Neon 2. The context consumes the first 400x400 Y8 frame at
-    50 fps before starting the IMU (Quat9 at 100 Hz by default). It yields
-    the running pyuvc capture and IMU. Finish all reads before leaving the
-    context, which closes the IMU first and then the capture.
-
-    Requires pupil-labs-uvc with Capture.vendor_control_transfer and
-    pupil-labs-neon-usb-imu with control_transfer and batch support.
+    The first frame starts streaming. On exit, the IMU closes before the camera.
     """
     _require_methods(uvc.Capture, "pupil-labs-uvc", "vendor_control_transfer", "close")
     _require_methods(
@@ -73,18 +66,15 @@ def open_neon2_scene_imu(
 
     with closing(_open_scene()) as capture:
         _start_scene(capture)
-        # Older Cython builds have no inspectable constructor signature.
         make_imu: Callable[..., Any] = IMU
         try:
             imu = make_imu(
                 control_transfer=capture.vendor_control_transfer,
-                neon2_only=True,
                 use_magnetometer=use_magnetometer,
                 frequency=frequency,
             )
         except TypeError as exc:
-            message = str(exc)
-            if "unexpected keyword" not in message or "control_transfer" not in message:
+            if "unexpected keyword argument 'control_transfer'" not in str(exc):
                 raise
             raise RuntimeError(
                 "Install pupil-labs-neon-usb-imu with control_transfer support"
