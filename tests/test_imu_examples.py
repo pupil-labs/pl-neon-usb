@@ -1,5 +1,3 @@
-"""Exercise both standalone examples without devices or a GUI."""
-
 import sys
 from types import SimpleNamespace
 from unittest.mock import MagicMock, Mock
@@ -8,6 +6,14 @@ import pytest
 
 from examples import collection_speed_imu as speed
 from examples import imu as plot
+
+
+@pytest.fixture
+def factory(monkeypatch):
+    imu = Mock()
+    monkeypatch.setattr(speed, "IMU", imu)
+    monkeypatch.setattr(plot, "IMU", imu)
+    return imu
 
 
 @pytest.fixture
@@ -31,20 +37,18 @@ def animation(monkeypatch):
 
 @pytest.mark.parametrize("example", [speed, plot])
 @pytest.mark.parametrize("missing", ["get_imu_batch", "close"])
-def test_old_driver_rejected_before_open(monkeypatch, example, missing):
-    factory = Mock()
+def test_old_driver_rejected_before_open(factory, example, missing):
     setattr(factory, missing, None)
-    monkeypatch.setattr(example, "IMU", factory)
     with pytest.raises(RuntimeError, match="pupil-labs-neon-usb-imu"):
         example.main()
     factory.assert_not_called()
 
 
-def test_speed_counts_whole_batches_and_sample_intervals(monkeypatch, progress, capsys):
-    factory = Mock()
+def test_speed_counts_whole_batches_and_sample_intervals(
+    factory, monkeypatch, progress, capsys
+):
     samples = [SimpleNamespace(time=i * 10_000_000) for i in range(501)]
     factory.return_value.get_imu_batch.side_effect = [[], samples[:499], samples[499:]]
-    monkeypatch.setattr(speed, "IMU", factory)
     sleep = Mock()
     monkeypatch.setattr(speed, "sleep", sleep)
 
@@ -58,10 +62,8 @@ def test_speed_counts_whole_batches_and_sample_intervals(monkeypatch, progress, 
     factory.return_value.close.assert_called_once_with()
 
 
-def test_speed_times_out_after_stall(monkeypatch, progress):
-    factory = Mock()
+def test_speed_times_out_after_stall(factory, monkeypatch, progress):
     factory.return_value.get_imu_batch.side_effect = [[SimpleNamespace(time=1)], [], []]
-    monkeypatch.setattr(speed, "IMU", factory)
     monkeypatch.setattr(speed, "monotonic", Mock(side_effect=[0, 1, 2, 3]))
     monkeypatch.setattr(speed, "sleep", Mock())
 
@@ -72,20 +74,16 @@ def test_speed_times_out_after_stall(monkeypatch, progress):
     factory.return_value.close.assert_called_once_with()
 
 
-def test_speed_rejects_bad_timestamps(monkeypatch, progress):
-    factory = Mock()
+def test_speed_rejects_bad_timestamps(factory, progress):
     factory.return_value.get_imu_batch.return_value = [SimpleNamespace(time=7)] * 500
-    monkeypatch.setattr(speed, "IMU", factory)
     with pytest.raises(ValueError, match="timestamps"):
         speed.main()
     factory.return_value.close.assert_called_once_with()
 
 
-def test_plot_skips_empty_and_draws_only_latest(monkeypatch, animation):
-    factory = Mock()
+def test_plot_skips_empty_and_draws_only_latest(factory, monkeypatch, animation):
     newest = SimpleNamespace(quaternion=(1, 0, 0, 0))
     factory.return_value.get_imu_batch.side_effect = [[], [object(), newest]]
-    monkeypatch.setattr(plot, "IMU", factory)
     rotate = Mock(wraps=plot.quaternion_to_rotation_matrix)
     monkeypatch.setattr(plot, "quaternion_to_rotation_matrix", rotate)
 
@@ -103,28 +101,22 @@ def test_plot_skips_empty_and_draws_only_latest(monkeypatch, animation):
     factory.return_value.close.assert_called_once_with()
 
 
-def test_animation_setup_failure_closes_imu(monkeypatch, animation):
-    factory = Mock()
-    monkeypatch.setattr(plot, "IMU", factory)
+def test_animation_setup_failure_closes_imu(factory, animation):
     animation.side_effect = RuntimeError("animation failed")
     with pytest.raises(RuntimeError, match="animation failed"):
         plot.main()
     factory.return_value.close.assert_called_once_with()
 
 
-def test_speed_read_error_closes_imu(monkeypatch, progress):
-    factory = Mock()
+def test_speed_read_error_closes_imu(factory, progress):
     factory.return_value.get_imu_batch.side_effect = OSError("read failed")
-    monkeypatch.setattr(speed, "IMU", factory)
     with pytest.raises(OSError, match="read failed"):
         speed.main()
     factory.return_value.close.assert_called_once_with()
 
 
-def test_plot_read_error_stops_animation(monkeypatch, animation):
-    factory = Mock()
+def test_plot_read_error_stops_animation(factory, animation):
     factory.return_value.get_imu_batch.side_effect = OSError("read failed")
-    monkeypatch.setattr(plot, "IMU", factory)
     animation.side_effect = lambda fig, update, **kwargs: update(0)
     with pytest.raises(OSError, match="read failed"):
         plot.main()

@@ -1,5 +1,3 @@
-"""Show the latest Quat9 orientation from each nonempty IMU batch."""
-
 from contextlib import closing
 
 import numpy as np
@@ -8,7 +6,6 @@ from pupil_labs.neon_usb import IMU
 
 
 def quaternion_to_rotation_matrix(q):
-    """Convert quaternion to rotation matrix."""
     if hasattr(q, "x") and hasattr(q, "y") and hasattr(q, "z") and hasattr(q, "w"):
         x, y, z, w = q.x, q.y, q.z, q.w
     elif len(q) == 4:
@@ -21,13 +18,11 @@ def quaternion_to_rotation_matrix(q):
         return np.eye(3)
     w, x, y, z = w / norm, x / norm, y / norm, z / norm
 
-    R = np.array([
+    return np.array([
         [1 - 2 * (y**2 + z**2), 2 * (x * y - w * z), 2 * (x * z + w * y)],
         [2 * (x * y + w * z), 1 - 2 * (x**2 + z**2), 2 * (y * z - w * x)],
         [2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x**2 + y**2)],
     ])
-
-    return R
 
 
 def main() -> None:

@@ -1,5 +1,3 @@
-"""Measure the sample rate from complete, timestamped FIFO batches."""
-
 from contextlib import closing
 from time import monotonic, sleep
 
