@@ -1597,7 +1597,7 @@
             <b><code><a class="autorefs autorefs-internal" title="            open_neon2_scene_imu (pupil_labs.neon_usb.open_neon2_scene_imu)" href="#pupil_labs.neon_usb.open_neon2_scene_imu">open_neon2_scene_imu</a></code></b>
             –
             <div class="doc-md-description">
-              <p>Stream Neon 2 scene frames and IMU batches over one USB connection.</p>
+              <p>Yield a running 400x400 Y8 scene capture at 50 fps and its IMU.</p>
             </div>
           </li>
     </ul>
@@ -2576,18 +2576,14 @@ frames, it will automatically try to reinitialize.</p>
 
     <div class="doc doc-contents ">
 
-        <p>Stream Neon 2 scene frames and IMU batches over one USB connection.</p>
-<p>Connect one Neon 2. The context consumes the first 400x400 Y8 frame at
-50 fps before starting the IMU (Quat9 at 100 Hz by default). It yields
-the running pyuvc capture and IMU. Finish all reads before leaving the
-context, which closes the IMU first and then the capture.</p>
-<p>Requires pupil-labs-uvc with Capture.vendor_control_transfer and
-pupil-labs-neon-usb-imu with control_transfer and batch support.</p>
+        <p>Yield a running 400x400 Y8 scene capture at 50 fps and its IMU.</p>
+<p>The first frame starts streaming. On exit, the IMU closes before the camera.</p>
 
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>src/pupil_labs/neon_usb/scene_imu.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">55</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">54</span>
+<span class="normal">55</span>
 <span class="normal">56</span>
 <span class="normal">57</span>
 <span class="normal">58</span>
@@ -2616,29 +2612,13 @@ pupil-labs-neon-usb-imu with control_transfer and batch support.</p>
 <span class="normal">81</span>
 <span class="normal">82</span>
 <span class="normal">83</span>
-<span class="normal">84</span>
-<span class="normal">85</span>
-<span class="normal">86</span>
-<span class="normal">87</span>
-<span class="normal">88</span>
-<span class="normal">89</span>
-<span class="normal">90</span>
-<span class="normal">91</span>
-<span class="normal">92</span>
-<span class="normal">93</span>
-<span class="normal">94</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@contextmanager</span>
+<span class="normal">84</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@contextmanager</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">open_neon2_scene_imu</span><span class="p">(</span>
     <span class="o">*</span><span class="p">,</span> <span class="n">use_magnetometer</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span> <span class="n">frequency</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">100</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">uvc</span><span class="o">.</span><span class="n">Capture</span><span class="p">,</span> <span class="n">IMU</span><span class="p">]]:</span>
-<span class="w">    </span><span class="sd">"""Stream Neon 2 scene frames and IMU batches over one USB connection.</span>
+<span class="w">    </span><span class="sd">"""Yield a running 400x400 Y8 scene capture at 50 fps and its IMU.</span>
 
-<span class="sd">    Connect one Neon 2. The context consumes the first 400x400 Y8 frame at</span>
-<span class="sd">    50 fps before starting the IMU (Quat9 at 100 Hz by default). It yields</span>
-<span class="sd">    the running pyuvc capture and IMU. Finish all reads before leaving the</span>
-<span class="sd">    context, which closes the IMU first and then the capture.</span>
-
-<span class="sd">    Requires pupil-labs-uvc with Capture.vendor_control_transfer and</span>
-<span class="sd">    pupil-labs-neon-usb-imu with control_transfer and batch support.</span>
+<span class="sd">    The first frame starts streaming. On exit, the IMU closes before the camera.</span>
 <span class="sd">    """</span>
     <span class="n">_require_methods</span><span class="p">(</span><span class="n">uvc</span><span class="o">.</span><span class="n">Capture</span><span class="p">,</span> <span class="s2">"pupil-labs-uvc"</span><span class="p">,</span> <span class="s2">"vendor_control_transfer"</span><span class="p">,</span> <span class="s2">"close"</span><span class="p">)</span>
     <span class="n">_require_methods</span><span class="p">(</span>
@@ -2647,18 +2627,15 @@ pupil-labs-neon-usb-imu with control_transfer and batch support.</p>
 
     <span class="k">with</span> <span class="n">closing</span><span class="p">(</span><span class="n">_open_scene</span><span class="p">())</span> <span class="k">as</span> <span class="n">capture</span><span class="p">:</span>
         <span class="n">_start_scene</span><span class="p">(</span><span class="n">capture</span><span class="p">)</span>
-        <span class="c1"># Older Cython builds have no inspectable constructor signature.</span>
         <span class="n">make_imu</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="n">IMU</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="n">imu</span> <span class="o">=</span> <span class="n">make_imu</span><span class="p">(</span>
                 <span class="n">control_transfer</span><span class="o">=</span><span class="n">capture</span><span class="o">.</span><span class="n">vendor_control_transfer</span><span class="p">,</span>
-                <span class="n">neon2_only</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
                 <span class="n">use_magnetometer</span><span class="o">=</span><span class="n">use_magnetometer</span><span class="p">,</span>
                 <span class="n">frequency</span><span class="o">=</span><span class="n">frequency</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="k">except</span> <span class="ne">TypeError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
-            <span class="n">message</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span>
-            <span class="k">if</span> <span class="s2">"unexpected keyword"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">message</span> <span class="ow">or</span> <span class="s2">"control_transfer"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">message</span><span class="p">:</span>
+            <span class="k">if</span> <span class="s2">"unexpected keyword argument 'control_transfer'"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">):</span>
                 <span class="k">raise</span>
             <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
                 <span class="s2">"Install pupil-labs-neon-usb-imu with control_transfer support"</span>
