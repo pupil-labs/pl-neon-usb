@@ -7,9 +7,9 @@ from contextlib import closing, contextmanager
 from typing import Any
 
 import uvc
-from pupil_labs.neon_usb_imu import NeonUsbImu as IMU
 
 from pupil_labs.neon_usb.cameras.camera import CameraNotFoundError
+from pupil_labs.neon_usb_imu import NeonUsbImu as IMU
 
 
 def _require_methods(driver: type, package: str, *methods: str) -> None:
